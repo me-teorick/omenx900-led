@@ -7,8 +7,8 @@ Self-contained companion to [omenx900-led](../README.md) (same Nuvoton
 `0416:e00c` USB HID controller, same 64-byte report protocol). It drives
 the controller in a loop: a bright comet head sweeps clockwise around the
 8 edge zones, leaving a dimming tail, while the center logo breathes —
-a sine-wave color cycle from cyan to deep blue and back, at half the
-turbine's pace (one full breath every two revolutions).
+a sine-wave color cycle from cyan to deep blue and back, at a quarter of
+the turbine's pace (one full breath every four revolutions).
 
 > This directory is standalone: the root `omenx900-led` package does not
 > reference it, and deleting this directory leaves the package untouched.
@@ -63,8 +63,8 @@ turbine-led --dry-run --frames 3   # preview 3 frames, no hardware
 | `-l, --logo RRGGBB\|off` | static hub color, or off | breathe |
 | `--breathe-from RRGGBB` | breathe start color | `00FFFF` (cyan) |
 | `--breathe-to RRGGBB` | breathe end color | `0000FF` (blue) |
-| `--breathe-period N` | breathe cycle in frames (even, 2..1024) | `16` (2x revolution) |
-| `-s, --speed MS` | ms per frame | `100` |
+| `--breathe-period N` | breathe cycle in frames (even, 2..1024) | `32` (4x revolution) |
+| `-s, --speed MS` | ms per frame | `200` |
 | `-b, --brightness 0..100` | overall brightness | `100` |
 | `-t, --tail N` | tail length 0..3 | `2` |
 | `-d, --device PATH` | hidraw device | auto-detect |
@@ -89,9 +89,9 @@ Each frame lights the head at full color, the previous zones at 40% / 15%
 8 frames per revolution.
 
 The logo breathes on a sine wave: `t = (1 - cos(2*pi*phase/period)) / 2`,
-then `out = lerp(from, to, t)`. With the default period of 16 frames the
-logo reaches cyan at frame 0, the exact midpoint at frames 4 and 12, and
-blue at frame 8 — one full breathe every 2 revolutions. `--breathe-period`
+then `out = lerp(from, to, t)`. With the default period of 32 frames the
+logo reaches cyan at frame 0, the exact midpoint at frames 8 and 24, and
+blue at frame 16 — one full breathe every 4 revolutions. `--breathe-period`
 must be even so both endpoints are reached each cycle.
 
 ## Notes

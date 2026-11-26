@@ -282,8 +282,8 @@ static void usage(const char *argv0)
         "  --breathe-from RRGGBB    breathe start color (default 00FFFF cyan)\n"
         "  --breathe-to RRGGBB      breathe end color (default 0000FF blue)\n"
         "  --breathe-period N       breathe cycle in frames, even 2..1024\n"
-        "                           (default 16 = 2x the 8-frame revolution)\n"
-        "  -s, --speed MS           ms per frame (default 100)\n"
+        "                           (default 32 = 4x the 8-frame revolution)\n"
+        "  -s, --speed MS           ms per frame (default 200)\n"
         "  -b, --brightness 0..100  overall brightness (default 100)\n"
         "  -t, --tail N             comet tail length 0..3 (default 2)\n"
         "  -d, --device PATH        hidraw device (default: auto-detect)\n"
@@ -303,9 +303,9 @@ int main(int argc, char **argv)
     int logo_set = 0; /* 0 = breathe (default), 1 = off, 2 = static */
     uint8_t breathe_from[3] = { 0x00, 0xff, 0xff }; /* cyan */
     uint8_t breathe_to[3] = { 0x00, 0x00, 0xff };   /* blue */
-    int breathe_period = 16; /* 2x the 8-frame revolution */
+    int breathe_period = 32; /* 4x the 8-frame revolution */
     int breathe_opts_set = 0; /* any --breathe-* given explicitly */
-    int speed_ms = 100;
+    int speed_ms = 200;
     int brightness = 100;
     int tail = 2;
     int reverse = 0;

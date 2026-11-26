@@ -62,9 +62,9 @@ T2=$(scale FF4500 15)      # 260a00
 T3=$(scale FF4500 8)       # 140500
 
 # comet zone patterns (9 colors, logo slot last) for the frames used below:
-# frame 0 and 8 (head zone 0, tail1 zone 4, tail2 zone 3)
+# C0: frames 0, 8, 16, 24 (head zone 0, tail1 zone 4, tail2 zone 3)
 C0="$HEAD 000000 000000 $T2 $T1 000000 000000 000000"
-# frame 4 and 12 (head zone 2, tail1 zone 6, tail2 zone 1)
+# C4: frame 4 (head zone 2, tail1 zone 6, tail2 zone 1)
 C4="000000 $T2 $HEAD 000000 000000 000000 $T1 000000"
 
 # --- comet geometry (logo forced off so the ring math is isolated) ---
@@ -101,40 +101,40 @@ exp=$(mk_report 64 $C0 000000 | norm)
 got=$("$BIN" --dry-run --frames 1 --color FF4500 --logo off | frame_hex | norm)
 check "logo off" "$exp" "$got"
 
-# --- breathing logo (default cyan 00FFFF -> blue 0000FF, period 16) ---
+# --- breathing logo (default cyan 00FFFF -> blue 0000FF, period 32) ---
 
 # frame 0: phase 0 -> t=0 -> cyan
 exp=$(mk_report 64 $C0 00ffff | norm)
 got=$("$BIN" --dry-run --frames 1 --color FF4500 | frame_hex | norm)
 check "breathe frame 0 (cyan)" "$exp" "$got"
 
-# frame 4: phase 4 = period/4 -> midpoint 0080ff
-exp=$(mk_report 64 $C4 0080ff | norm)
-got=$("$BIN" --dry-run --frames 5 --color FF4500 | sed -n '5p' | frame_hex | norm)
-check "breathe frame 4 (midpoint)" "$exp" "$got"
-
-# frame 8: phase 8 = period/2 -> t=1 -> blue
-exp=$(mk_report 64 $C0 0000ff | norm)
+# frame 8: phase 8 = period/4 -> midpoint 0080ff
+exp=$(mk_report 64 $C0 0080ff | norm)
 got=$("$BIN" --dry-run --frames 9 --color FF4500 | sed -n '9p' | frame_hex | norm)
-check "breathe frame 8 (blue)" "$exp" "$got"
+check "breathe frame 8 (midpoint)" "$exp" "$got"
 
-# frame 12: phase 12 = 3*period/4 -> midpoint 0080ff (phase is frame-based)
-exp=$(mk_report 64 $C4 0080ff | norm)
-got=$("$BIN" --dry-run --frames 13 --color FF4500 | sed -n '13p' | frame_hex | norm)
-check "breathe frame 12 (midpoint)" "$exp" "$got"
+# frame 16: phase 16 = period/2 -> t=1 -> blue
+exp=$(mk_report 64 $C0 0000ff | norm)
+got=$("$BIN" --dry-run --frames 17 --color FF4500 | sed -n '17p' | frame_hex | norm)
+check "breathe frame 16 (blue)" "$exp" "$got"
+
+# frame 24: phase 24 = 3*period/4 -> midpoint 0080ff (phase is frame-based)
+exp=$(mk_report 64 $C0 0080ff | norm)
+got=$("$BIN" --dry-run --frames 25 --color FF4500 | sed -n '25p' | frame_hex | norm)
+check "breathe frame 24 (midpoint)" "$exp" "$got"
 
 # custom endpoints FF0000 -> 00FF00
 exp=$(mk_report 64 $C0 ff0000 | norm)
 got=$("$BIN" --dry-run --frames 1 --color FF4500 --breathe-from FF0000 --breathe-to 00FF00 | frame_hex | norm)
 check "breathe custom frame 0" "$exp" "$got"
 
-exp=$(mk_report 64 $C4 808000 | norm)
-got=$("$BIN" --dry-run --frames 5 --color FF4500 --breathe-from FF0000 --breathe-to 00FF00 | sed -n '5p' | frame_hex | norm)
-check "breathe custom frame 4 (midpoint)" "$exp" "$got"
+exp=$(mk_report 64 $C0 808000 | norm)
+got=$("$BIN" --dry-run --frames 9 --color FF4500 --breathe-from FF0000 --breathe-to 00FF00 | sed -n '9p' | frame_hex | norm)
+check "breathe custom frame 8 (midpoint)" "$exp" "$got"
 
 exp=$(mk_report 64 $C0 00ff00 | norm)
-got=$("$BIN" --dry-run --frames 9 --color FF4500 --breathe-from FF0000 --breathe-to 00FF00 | sed -n '9p' | frame_hex | norm)
-check "breathe custom frame 8" "$exp" "$got"
+got=$("$BIN" --dry-run --frames 17 --color FF4500 --breathe-from FF0000 --breathe-to 00FF00 | sed -n '17p' | frame_hex | norm)
+check "breathe custom frame 16" "$exp" "$got"
 
 # valid custom period 8: frame 4 reaches "to" (blue), frame 8 back to "from" (cyan)
 exp=$(mk_report 64 $C4 0000ff | norm)
