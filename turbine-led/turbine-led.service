@@ -1,0 +1,15 @@
+[Unit]
+Description=OMEN X 900 turbine LED animation
+After=local-fs.target
+
+[Service]
+Type=simple
+ExecStart=/home/jiria/bin/turbine-led
+Restart=on-failure
+RestartSec=2
+User=root
+Group=root
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target
