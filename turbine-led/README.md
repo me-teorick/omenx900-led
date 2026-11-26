@@ -7,8 +7,8 @@ Self-contained companion to [omenx900-led](../README.md) (same Nuvoton
 `0416:e00c` USB HID controller, same 64-byte report protocol). It drives
 the controller in a loop: a bright comet head sweeps clockwise around the
 8 edge zones, leaving a dimming tail, while the center logo breathes —
-a sine-wave color cycle from cyan to deep blue and back, at a quarter of
-the turbine's pace (one full breath every four revolutions).
+a sine-wave color cycle from bright green to lime and back, at a quarter
+of the turbine's pace (one full breath every four revolutions).
 
 > This directory is standalone: the root `omenx900-led` package does not
 > reference it, and deleting this directory leaves the package untouched.
@@ -46,13 +46,13 @@ systemctl disable --now turbine-led
 ## Usage
 
 ```sh
-turbine-led                        # orange-red comet, breathing cyan->blue logo
+turbine-led                        # orange-red comet, breathing green->lime logo
 turbine-led --color 00FFFF         # cyan comet
 turbine-led --reverse              # counter-clockwise
 turbine-led --speed 50             # faster (2.5 rev/s)
 turbine-led --logo FFFFFF          # static white hub (no breathe)
 turbine-led --logo off             # hub off
-turbine-led --breathe-to 000080    # breathe to navy instead of blue
+turbine-led --breathe-to 00FFFF    # breathe to cyan instead of lime
 turbine-led --breathe-period 8     # breathe at the turbine's pace (1x)
 turbine-led --dry-run --frames 3   # preview 3 frames, no hardware
 ```
@@ -61,8 +61,8 @@ turbine-led --dry-run --frames 3   # preview 3 frames, no hardware
 |--------|---------|---------|
 | `-c, --color RRGGBB` | comet color | `FF4500` |
 | `-l, --logo RRGGBB\|off` | static hub color, or off | breathe |
-| `--breathe-from RRGGBB` | breathe start color | `00FFFF` (cyan) |
-| `--breathe-to RRGGBB` | breathe end color | `0000FF` (blue) |
+| `--breathe-from RRGGBB` | breathe start color | `00FF00` (green) |
+| `--breathe-to RRGGBB` | breathe end color | `80FF00` (lime) |
 | `--breathe-period N` | breathe cycle in frames (even, 2..1024) | `32` (4x revolution) |
 | `-s, --speed MS` | ms per frame | `200` |
 | `-b, --brightness 0..100` | overall brightness | `100` |
@@ -90,8 +90,8 @@ Each frame lights the head at full color, the previous zones at 40% / 15%
 
 The logo breathes on a sine wave: `t = (1 - cos(2*pi*phase/period)) / 2`,
 then `out = lerp(from, to, t)`. With the default period of 32 frames the
-logo reaches cyan at frame 0, the exact midpoint at frames 8 and 24, and
-blue at frame 16 — one full breathe every 4 revolutions. `--breathe-period`
+logo reaches green at frame 0, the exact midpoint at frames 8 and 24, and
+lime at frame 16 — one full breathe every 4 revolutions. `--breathe-period`
 must be even so both endpoints are reached each cycle.
 
 ## Notes

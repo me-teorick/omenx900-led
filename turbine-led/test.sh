@@ -101,25 +101,25 @@ exp=$(mk_report 64 $C0 000000 | norm)
 got=$("$BIN" --dry-run --frames 1 --color FF4500 --logo off | frame_hex | norm)
 check "logo off" "$exp" "$got"
 
-# --- breathing logo (default cyan 00FFFF -> blue 0000FF, period 32) ---
+# --- breathing logo (default bright green 00FF00 -> lime 80FF00, period 32) ---
 
-# frame 0: phase 0 -> t=0 -> cyan
-exp=$(mk_report 64 $C0 00ffff | norm)
+# frame 0: phase 0 -> t=0 -> green
+exp=$(mk_report 64 $C0 00ff00 | norm)
 got=$("$BIN" --dry-run --frames 1 --color FF4500 | frame_hex | norm)
-check "breathe frame 0 (cyan)" "$exp" "$got"
+check "breathe frame 0 (green)" "$exp" "$got"
 
-# frame 8: phase 8 = period/4 -> midpoint 0080ff
-exp=$(mk_report 64 $C0 0080ff | norm)
+# frame 8: phase 8 = period/4 -> midpoint 40ff00
+exp=$(mk_report 64 $C0 40ff00 | norm)
 got=$("$BIN" --dry-run --frames 9 --color FF4500 | sed -n '9p' | frame_hex | norm)
 check "breathe frame 8 (midpoint)" "$exp" "$got"
 
-# frame 16: phase 16 = period/2 -> t=1 -> blue
-exp=$(mk_report 64 $C0 0000ff | norm)
+# frame 16: phase 16 = period/2 -> t=1 -> lime
+exp=$(mk_report 64 $C0 80ff00 | norm)
 got=$("$BIN" --dry-run --frames 17 --color FF4500 | sed -n '17p' | frame_hex | norm)
-check "breathe frame 16 (blue)" "$exp" "$got"
+check "breathe frame 16 (lime)" "$exp" "$got"
 
-# frame 24: phase 24 = 3*period/4 -> midpoint 0080ff (phase is frame-based)
-exp=$(mk_report 64 $C0 0080ff | norm)
+# frame 24: phase 24 = 3*period/4 -> midpoint 40ff00 (phase is frame-based)
+exp=$(mk_report 64 $C0 40ff00 | norm)
 got=$("$BIN" --dry-run --frames 25 --color FF4500 | sed -n '25p' | frame_hex | norm)
 check "breathe frame 24 (midpoint)" "$exp" "$got"
 
@@ -136,14 +136,14 @@ exp=$(mk_report 64 $C0 00ff00 | norm)
 got=$("$BIN" --dry-run --frames 17 --color FF4500 --breathe-from FF0000 --breathe-to 00FF00 | sed -n '17p' | frame_hex | norm)
 check "breathe custom frame 16" "$exp" "$got"
 
-# valid custom period 8: frame 4 reaches "to" (blue), frame 8 back to "from" (cyan)
-exp=$(mk_report 64 $C4 0000ff | norm)
+# valid custom period 8: frame 4 reaches "to" (lime), frame 8 back to "from" (green)
+exp=$(mk_report 64 $C4 80ff00 | norm)
 got=$("$BIN" --dry-run --frames 5 --color FF4500 --breathe-period 8 | sed -n '5p' | frame_hex | norm)
-check "breathe period 8 frame 4 (blue)" "$exp" "$got"
+check "breathe period 8 frame 4 (lime)" "$exp" "$got"
 
-exp=$(mk_report 64 $C0 00ffff | norm)
+exp=$(mk_report 64 $C0 00ff00 | norm)
 got=$("$BIN" --dry-run --frames 9 --color FF4500 --breathe-period 8 | sed -n '9p' | frame_hex | norm)
-check "breathe period 8 frame 8 (cyan)" "$exp" "$got"
+check "breathe period 8 frame 8 (green)" "$exp" "$got"
 
 # --- option validation ---
 

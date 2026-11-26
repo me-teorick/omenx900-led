@@ -279,8 +279,8 @@ static void usage(const char *argv0)
         "Options:\n"
         "  -c, --color RRGGBB       comet color (default FF4500)\n"
         "  -l, --logo RRGGBB|off    static hub color, or off (default: breathe)\n"
-        "  --breathe-from RRGGBB    breathe start color (default 00FFFF cyan)\n"
-        "  --breathe-to RRGGBB      breathe end color (default 0000FF blue)\n"
+        "  --breathe-from RRGGBB    breathe start color (default 00FF00 green)\n"
+        "  --breathe-to RRGGBB      breathe end color (default 80FF00 lime)\n"
         "  --breathe-period N       breathe cycle in frames, even 2..1024\n"
         "                           (default 32 = 4x the 8-frame revolution)\n"
         "  -s, --speed MS           ms per frame (default 200)\n"
@@ -301,8 +301,8 @@ int main(int argc, char **argv)
     uint8_t color[3] = { 0xff, 0x45, 0x00 }; /* default FF4500 */
     uint8_t logo[3] = { 0, 0, 0 };
     int logo_set = 0; /* 0 = breathe (default), 1 = off, 2 = static */
-    uint8_t breathe_from[3] = { 0x00, 0xff, 0xff }; /* cyan */
-    uint8_t breathe_to[3] = { 0x00, 0x00, 0xff };   /* blue */
+    uint8_t breathe_from[3] = { 0x00, 0xff, 0x00 }; /* bright green */
+    uint8_t breathe_to[3] = { 0x80, 0xff, 0x00 };   /* lime */
     int breathe_period = 32; /* 4x the 8-frame revolution */
     int breathe_opts_set = 0; /* any --breathe-* given explicitly */
     int speed_ms = 200;
