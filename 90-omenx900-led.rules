@@ -1,0 +1,4 @@
+# HP OMEN X 900 front chassis lighting controller (Nuvoton 0416:e00c)
+# Grant the active seat user (logind uaccess) write access to the hidraw node.
+# Match by VID/PID; hidraw node numbers are unstable.
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="0416", ATTRS{idProduct}=="e00c", TAG+="uaccess"

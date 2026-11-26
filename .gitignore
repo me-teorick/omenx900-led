@@ -1,0 +1,11 @@
+# Internal agent/scratch files (reverse-engineering artifacts, plans)
+.opencode/
+
+# Internal agent instructions (not for public distribution)
+AGENTS.md
+
+# Build artifacts
+*.pkg.tar.zst
+/omenx900-led
+/src/
+/pkg/
