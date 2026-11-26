@@ -5,7 +5,7 @@
 AGENTS.md
 
 # Build artifacts
-*.pkg.tar.zst
+*.pkg.tar*
 /omenx900-led
 /src/
 /pkg/
