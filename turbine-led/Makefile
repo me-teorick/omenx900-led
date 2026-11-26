@@ -5,7 +5,7 @@ SERVICE_DIR ?= /etc/systemd/system
 all: turbine-led
 
 turbine-led: turbine-led.c
-	gcc -O2 -Wall -o $@ $<
+	gcc -O2 -Wall -o $@ $< -lm
 
 install: all
 	install -Dm755 turbine-led $(PREFIX)/turbine-led

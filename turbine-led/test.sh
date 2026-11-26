@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Unit tests for turbine-led's report builder (uses --dry-run, no hardware).
-# Expected reports are built from the documented protocol layout and the
-# pinned tail formula: out = (c * pct) / 100 (truncating integer math).
+# Expected reports are built from the documented protocol layout, the pinned
+# tail formula out = (c * pct) / 100, and the breathing-logo sine wave at its
+# exact, deterministic points (frame 0/period/4/period/2/3*period/4).
 set -u
 
 BIN="${BIN:-./turbine-led}"
@@ -54,68 +55,124 @@ frame_hex() {
     sed -n 's/^frame [0-9]*: //p'
 }
 
-# scaled variants of the default color FF4500
+# scaled variants of the default comet color FF4500
 HEAD=$(scale FF4500 100)   # ff4500
 T1=$(scale FF4500 40)      # 661b00
 T2=$(scale FF4500 15)      # 260a00
-LOGO=$(scale FF4500 30)    # 4c1400
+T3=$(scale FF4500 8)       # 140500
 
-# frame 0 forward: head zone 0, tail1 zone 4, tail2 zone 3, logo zone 8
-exp=$(mk_report 64 "$HEAD" 000000 000000 "$T2" "$T1" 000000 000000 000000 "$LOGO" | norm)
-got=$("$BIN" --dry-run --frames 1 --color FF4500 | frame_hex | norm)
+# comet zone patterns (9 colors, logo slot last) for the frames used below:
+# frame 0 and 8 (head zone 0, tail1 zone 4, tail2 zone 3)
+C0="$HEAD 000000 000000 $T2 $T1 000000 000000 000000"
+# frame 4 and 12 (head zone 2, tail1 zone 6, tail2 zone 1)
+C4="000000 $T2 $HEAD 000000 000000 000000 $T1 000000"
+
+# --- comet geometry (logo forced off so the ring math is isolated) ---
+
+# frame 0 forward: head zone 0, tail1 zone 4, tail2 zone 3
+exp=$(mk_report 64 $C0 000000 | norm)
+got=$("$BIN" --dry-run --frames 1 --color FF4500 --logo off | frame_hex | norm)
 check "frame 0 forward" "$exp" "$got"
 
 # frame 1 forward: head zone 5, tail1 zone 0, tail2 zone 4
-exp=$(mk_report 64 "$T1" 000000 000000 000000 "$T2" "$HEAD" 000000 000000 "$LOGO" | norm)
-got=$("$BIN" --dry-run --frames 2 --color FF4500 | sed -n '2p' | frame_hex | norm)
+exp=$(mk_report 64 "$T1" 000000 000000 000000 "$T2" "$HEAD" 000000 000000 000000 | norm)
+got=$("$BIN" --dry-run --frames 2 --color FF4500 --logo off | sed -n '2p' | frame_hex | norm)
 check "frame 1 forward" "$exp" "$got"
 
 # frame 0 reverse: head zone 0, tail1 zone 5, tail2 zone 1
-exp=$(mk_report 64 "$HEAD" "$T2" 000000 000000 000000 "$T1" 000000 000000 "$LOGO" | norm)
-got=$("$BIN" --dry-run --frames 1 --color FF4500 --reverse | frame_hex | norm)
+exp=$(mk_report 64 "$HEAD" "$T2" 000000 000000 000000 "$T1" 000000 000000 000000 | norm)
+got=$("$BIN" --dry-run --frames 1 --color FF4500 --reverse --logo off | frame_hex | norm)
 check "frame 0 reverse" "$exp" "$got"
 
-# custom logo color and logo off (expected bytes are lowercase like the output)
-exp=$(mk_report 64 "$HEAD" 000000 000000 "$T2" "$T1" 000000 000000 000000 ffffff | norm)
+# tail 3: adds an 8% third tail zone (frame 0: head 0, tail1 4, tail2 3, tail3 7)
+exp=$(mk_report 64 "$HEAD" 000000 000000 "$T2" "$T1" 000000 000000 "$T3" 000000 | norm)
+got=$("$BIN" --dry-run --frames 1 --color FF4500 --tail 3 --logo off | frame_hex | norm)
+check "frame 0 tail 3" "$exp" "$got"
+
+# --- static logo (no breathe) ---
+
+# custom static logo color (expected bytes are lowercase like the output)
+exp=$(mk_report 64 $C0 ffffff | norm)
 got=$("$BIN" --dry-run --frames 1 --color FF4500 --logo FFFFFF | frame_hex | norm)
 check "custom logo" "$exp" "$got"
 
-exp=$(mk_report 64 "$HEAD" 000000 000000 "$T2" "$T1" 000000 000000 000000 000000 | norm)
+# logo off
+exp=$(mk_report 64 $C0 000000 | norm)
 got=$("$BIN" --dry-run --frames 1 --color FF4500 --logo off | frame_hex | norm)
 check "logo off" "$exp" "$got"
 
-# tail 3: adds an 8% third tail zone (frame 0: head 0, tail1 4, tail2 3, tail3 7)
-T3=$(scale FF4500 8)      # 140500
-exp=$(mk_report 64 "$HEAD" 000000 000000 "$T2" "$T1" 000000 000000 "$T3" "$LOGO" | norm)
-got=$("$BIN" --dry-run --frames 1 --color FF4500 --tail 3 | frame_hex | norm)
-check "frame 0 tail 3" "$exp" "$got"
+# --- breathing logo (default cyan 00FFFF -> blue 0000FF, period 16) ---
 
-# invalid color rejected
-if "$BIN" --dry-run --frames 1 --color ZZ0000 >/dev/null 2>&1; then
-    echo "FAIL: invalid color should be rejected"; fail=1
-else
-    echo "PASS: invalid color rejected"
-fi
+# frame 0: phase 0 -> t=0 -> cyan
+exp=$(mk_report 64 $C0 00ffff | norm)
+got=$("$BIN" --dry-run --frames 1 --color FF4500 | frame_hex | norm)
+check "breathe frame 0 (cyan)" "$exp" "$got"
 
-# invalid brightness rejected
-if "$BIN" --dry-run --frames 1 --brightness 101 >/dev/null 2>&1; then
-    echo "FAIL: invalid brightness should be rejected"; fail=1
-else
-    echo "PASS: invalid brightness rejected"
-fi
+# frame 4: phase 4 = period/4 -> midpoint 0080ff
+exp=$(mk_report 64 $C4 0080ff | norm)
+got=$("$BIN" --dry-run --frames 5 --color FF4500 | sed -n '5p' | frame_hex | norm)
+check "breathe frame 4 (midpoint)" "$exp" "$got"
 
-# invalid tail rejected
-if "$BIN" --dry-run --frames 1 --tail 4 >/dev/null 2>&1; then
-    echo "FAIL: invalid tail should be rejected"; fail=1
-else
-    echo "PASS: invalid tail rejected"
-fi
+# frame 8: phase 8 = period/2 -> t=1 -> blue
+exp=$(mk_report 64 $C0 0000ff | norm)
+got=$("$BIN" --dry-run --frames 9 --color FF4500 | sed -n '9p' | frame_hex | norm)
+check "breathe frame 8 (blue)" "$exp" "$got"
 
-# unknown option rejected
-if "$BIN" --bogus >/dev/null 2>&1; then
-    echo "FAIL: unknown option should be rejected"; fail=1
+# frame 12: phase 12 = 3*period/4 -> midpoint 0080ff (phase is frame-based)
+exp=$(mk_report 64 $C4 0080ff | norm)
+got=$("$BIN" --dry-run --frames 13 --color FF4500 | sed -n '13p' | frame_hex | norm)
+check "breathe frame 12 (midpoint)" "$exp" "$got"
+
+# custom endpoints FF0000 -> 00FF00
+exp=$(mk_report 64 $C0 ff0000 | norm)
+got=$("$BIN" --dry-run --frames 1 --color FF4500 --breathe-from FF0000 --breathe-to 00FF00 | frame_hex | norm)
+check "breathe custom frame 0" "$exp" "$got"
+
+exp=$(mk_report 64 $C4 808000 | norm)
+got=$("$BIN" --dry-run --frames 5 --color FF4500 --breathe-from FF0000 --breathe-to 00FF00 | sed -n '5p' | frame_hex | norm)
+check "breathe custom frame 4 (midpoint)" "$exp" "$got"
+
+exp=$(mk_report 64 $C0 00ff00 | norm)
+got=$("$BIN" --dry-run --frames 9 --color FF4500 --breathe-from FF0000 --breathe-to 00FF00 | sed -n '9p' | frame_hex | norm)
+check "breathe custom frame 8" "$exp" "$got"
+
+# valid custom period 8: frame 4 reaches "to" (blue), frame 8 back to "from" (cyan)
+exp=$(mk_report 64 $C4 0000ff | norm)
+got=$("$BIN" --dry-run --frames 5 --color FF4500 --breathe-period 8 | sed -n '5p' | frame_hex | norm)
+check "breathe period 8 frame 4 (blue)" "$exp" "$got"
+
+exp=$(mk_report 64 $C0 00ffff | norm)
+got=$("$BIN" --dry-run --frames 9 --color FF4500 --breathe-period 8 | sed -n '9p' | frame_hex | norm)
+check "breathe period 8 frame 8 (cyan)" "$exp" "$got"
+
+# --- option validation ---
+
+reject() {
+    local desc="$1"; shift
+    if "$@" >/dev/null 2>&1; then
+        echo "FAIL: $desc"; fail=1
+    else
+        echo "PASS: $desc"
+    fi
+}
+
+reject "invalid color rejected" "$BIN" --dry-run --frames 1 --color ZZ0000
+reject "invalid brightness rejected" "$BIN" --dry-run --frames 1 --brightness 101
+reject "invalid tail rejected" "$BIN" --dry-run --frames 1 --tail 4
+reject "invalid breathe-from rejected" "$BIN" --dry-run --frames 1 --breathe-from ZZ0000
+reject "invalid breathe-to rejected" "$BIN" --dry-run --frames 1 --breathe-to ZZ0000
+reject "breathe-period 0 rejected" "$BIN" --dry-run --frames 1 --breathe-period 0
+reject "breathe-period 2000 rejected" "$BIN" --dry-run --frames 1 --breathe-period 2000
+reject "breathe-period 1 rejected" "$BIN" --dry-run --frames 1 --breathe-period 1
+reject "breathe-period 3 (odd) rejected" "$BIN" --dry-run --frames 1 --breathe-period 3
+reject "unknown option rejected" "$BIN" --bogus
+
+# --breathe-* with --logo warns on stderr but still runs
+out=$("$BIN" --dry-run --frames 1 --color FF4500 --logo FFFFFF --breathe-from FF0000 2>&1)
+if echo "$out" | grep -q "ignored when --logo is set"; then
+    echo "PASS: breathe+logo warning"
 else
-    echo "PASS: unknown option rejected"
+    echo "FAIL: breathe+logo warning"; fail=1
 fi
 
 exit $fail

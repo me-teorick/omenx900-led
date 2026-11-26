@@ -6,8 +6,9 @@ lighting — the visual effect of an airplane turbine running.
 Self-contained companion to [omenx900-led](../README.md) (same Nuvoton
 `0416:e00c` USB HID controller, same 64-byte report protocol). It drives
 the controller in a loop: a bright comet head sweeps clockwise around the
-8 edge zones, leaving a dimming tail, while the center logo stays lit as
-the hub.
+8 edge zones, leaving a dimming tail, while the center logo breathes —
+a sine-wave color cycle from cyan to deep blue and back, at half the
+turbine's pace (one full breath every two revolutions).
 
 > This directory is standalone: the root `omenx900-led` package does not
 > reference it, and deleting this directory leaves the package untouched.
@@ -17,7 +18,7 @@ the hub.
 ## Build & test
 
 ```sh
-make          # gcc -O2 -Wall -o turbine-led turbine-led.c
+make          # gcc -O2 -Wall -o turbine-led turbine-led.c -lm
 make test     # dry-run unit tests (no hardware needed)
 ```
 
@@ -45,18 +46,24 @@ systemctl disable --now turbine-led
 ## Usage
 
 ```sh
-turbine-led                        # orange-red comet, clockwise, 100 ms/frame
+turbine-led                        # orange-red comet, breathing cyan->blue logo
 turbine-led --color 00FFFF         # cyan comet
 turbine-led --reverse              # counter-clockwise
 turbine-led --speed 50             # faster (2.5 rev/s)
+turbine-led --logo FFFFFF          # static white hub (no breathe)
 turbine-led --logo off             # hub off
+turbine-led --breathe-to 000080    # breathe to navy instead of blue
+turbine-led --breathe-period 8     # breathe at the turbine's pace (1x)
 turbine-led --dry-run --frames 3   # preview 3 frames, no hardware
 ```
 
 | Option | Meaning | Default |
 |--------|---------|---------|
 | `-c, --color RRGGBB` | comet color | `FF4500` |
-| `-l, --logo RRGGBB\|off` | steady hub color | 30% of color |
+| `-l, --logo RRGGBB\|off` | static hub color, or off | breathe |
+| `--breathe-from RRGGBB` | breathe start color | `00FFFF` (cyan) |
+| `--breathe-to RRGGBB` | breathe end color | `0000FF` (blue) |
+| `--breathe-period N` | breathe cycle in frames (even, 2..1024) | `16` (2x revolution) |
 | `-s, --speed MS` | ms per frame | `100` |
 | `-b, --brightness 0..100` | overall brightness | `100` |
 | `-t, --tail N` | tail length 0..3 | `2` |
@@ -78,8 +85,14 @@ The 8 edge zones form a ring around the center logo. Clockwise order
 ```
 
 Each frame lights the head at full color, the previous zones at 40% / 15%
-/ 8% (truncating `(c * pct) / 100`), the logo as a steady hub, and turns
-all other zones off. 8 frames per revolution.
+/ 8% (truncating `(c * pct) / 100`), and turns all other edge zones off.
+8 frames per revolution.
+
+The logo breathes on a sine wave: `t = (1 - cos(2*pi*phase/period)) / 2`,
+then `out = lerp(from, to, t)`. With the default period of 16 frames the
+logo reaches cyan at frame 0, the exact midpoint at frames 4 and 12, and
+blue at frame 8 — one full breathe every 2 revolutions. `--breathe-period`
+must be even so both endpoints are reached each cycle.
 
 ## Notes
 
@@ -90,6 +103,8 @@ all other zones off. 8 frames per revolution.
 - Press Ctrl+C (or `systemctl stop`) to stop; the lights are turned off
   on exit.
 - If the sweep direction looks wrong on your unit, use `--reverse`.
+- `--breathe-*` options apply only in the default breathe mode; they are
+  ignored (with a warning) when `--logo` sets a static color or `off`.
 
 ## License
 

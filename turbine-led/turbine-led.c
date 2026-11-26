@@ -5,8 +5,8 @@
  * Self-contained companion to omenx900-led: same 64-byte report protocol
  * and the same device auto-detection, but drives the controller in a loop
  * so a bright comet sweeps around the 8 edge zones, leaving a dimming
- * tail, with the center logo lit as a steady hub -- the visual effect of
- * an airplane turbine running.
+ * tail, while the center logo breathes (sine-wave color cycle) -- the
+ * visual effect of an airplane turbine running.
  *
  * Protocol (identical to omenx900-led):
  *   64-byte write to /dev/hidrawN:
@@ -36,6 +36,7 @@
 #include <stdint.h>
 #include <signal.h>
 #include <time.h>
+#include <math.h>
 
 #define VENDOR_ID  0x0416
 #define PRODUCT_ID 0xe00c
@@ -211,6 +212,25 @@ static void scale_color(const uint8_t in[3], uint8_t out[3], int pct)
     out[2] = (uint8_t)((in[2] * pct) / 100);
 }
 
+/* sine-wave color for the breathing logo at a given frame:
+ * t = (1 - cos(2*pi*phase/period)) / 2, then out = lerp(from, to, t).
+ * The midpoint is snapped to exactly 0.5 so the breath is symmetric
+ * (phase period/4 and 3*period/4 both land on the exact midpoint color;
+ * without the snap, floating-point cos(pi/2) vs cos(3*pi/2) would differ
+ * by one step). period must be even so both endpoints are reached. */
+static void breathe_color(uint8_t out[3], long frame,
+                          const uint8_t from[3], const uint8_t to[3],
+                          int period)
+{
+    static const double tau = 2.0 * acos(-1.0); /* 2*pi, computed once */
+    double phase = (double)(frame % period);
+    double t = (1.0 - cos(tau * phase / period)) / 2.0;
+    if (fabs(t - 0.5) < 1e-9)
+        t = 0.5;
+    for (int c = 0; c < 3; c++)
+        out[c] = (uint8_t)lround(from[c] * (1.0 - t) + to[c] * t);
+}
+
 /* ring index for a frame number (handles negative frames for the tail) */
 static int ring_pos(long frame, int reverse)
 {
@@ -222,10 +242,14 @@ static int ring_pos(long frame, int reverse)
     return ring[idx];
 }
 
-/* build the 9 zone colors for one animation frame */
+/* build the 9 zone colors for one animation frame.
+ * logo_mode: 0 = breathe, 1 = off, 2 = static */
 static void build_frame(uint8_t colors[N_ZONES][3], long frame, int reverse,
-                        const uint8_t color[3], const uint8_t hub[3],
-                        int tail, int logo_off)
+                        const uint8_t color[3], int logo_mode,
+                        const uint8_t static_logo[3],
+                        const uint8_t breathe_from[3],
+                        const uint8_t breathe_to[3],
+                        int breathe_period, int tail)
 {
     memset(colors, 0, N_ZONES * 3);
     memcpy(colors[ring_pos(frame, reverse)], color, 3); /* head */
@@ -234,8 +258,14 @@ static void build_frame(uint8_t colors[N_ZONES][3], long frame, int reverse,
         scale_color(color, scaled, tail_pct[d]);
         memcpy(colors[ring_pos(frame - d, reverse)], scaled, 3);
     }
-    if (!logo_off)
-        memcpy(colors[8], hub, 3); /* logo hub */
+    if (logo_mode == 1)
+        return; /* logo off */
+    uint8_t hub[3];
+    if (logo_mode == 2)
+        memcpy(hub, static_logo, 3); /* static logo */
+    else
+        breathe_color(hub, frame, breathe_from, breathe_to, breathe_period);
+    memcpy(colors[8], hub, 3); /* logo hub */
 }
 
 static void usage(const char *argv0)
@@ -248,7 +278,11 @@ static void usage(const char *argv0)
         "\n"
         "Options:\n"
         "  -c, --color RRGGBB       comet color (default FF4500)\n"
-        "  -l, --logo RRGGBB|off    steady hub color (default 30%% of color)\n"
+        "  -l, --logo RRGGBB|off    static hub color, or off (default: breathe)\n"
+        "  --breathe-from RRGGBB    breathe start color (default 00FFFF cyan)\n"
+        "  --breathe-to RRGGBB      breathe end color (default 0000FF blue)\n"
+        "  --breathe-period N       breathe cycle in frames, even 2..1024\n"
+        "                           (default 16 = 2x the 8-frame revolution)\n"
         "  -s, --speed MS           ms per frame (default 100)\n"
         "  -b, --brightness 0..100  overall brightness (default 100)\n"
         "  -t, --tail N             comet tail length 0..3 (default 2)\n"
@@ -266,7 +300,11 @@ int main(int argc, char **argv)
     const char *devpath = NULL;
     uint8_t color[3] = { 0xff, 0x45, 0x00 }; /* default FF4500 */
     uint8_t logo[3] = { 0, 0, 0 };
-    int logo_set = 0; /* 0 = auto (30% of color), 1 = off, 2 = custom */
+    int logo_set = 0; /* 0 = breathe (default), 1 = off, 2 = static */
+    uint8_t breathe_from[3] = { 0x00, 0xff, 0xff }; /* cyan */
+    uint8_t breathe_to[3] = { 0x00, 0x00, 0xff };   /* blue */
+    int breathe_period = 16; /* 2x the 8-frame revolution */
+    int breathe_opts_set = 0; /* any --breathe-* given explicitly */
     int speed_ms = 100;
     int brightness = 100;
     int tail = 2;
@@ -296,6 +334,36 @@ int main(int argc, char **argv)
             } else {
                 logo_set = 2;
             }
+        } else if (!strcmp(argv[i], "--breathe-from")) {
+            if (i + 1 >= argc) { usage(argv[0]); return 2; }
+            breathe_opts_set = 1;
+            if (parse_hex_color(argv[++i], &breathe_from[0], &breathe_from[1],
+                                &breathe_from[2]) != 0) {
+                fprintf(stderr, "error: invalid breathe-from color: %s "
+                        "(expected RRGGBB)\n", argv[i]);
+                return 2;
+            }
+        } else if (!strcmp(argv[i], "--breathe-to")) {
+            if (i + 1 >= argc) { usage(argv[0]); return 2; }
+            breathe_opts_set = 1;
+            if (parse_hex_color(argv[++i], &breathe_to[0], &breathe_to[1],
+                                &breathe_to[2]) != 0) {
+                fprintf(stderr, "error: invalid breathe-to color: %s "
+                        "(expected RRGGBB)\n", argv[i]);
+                return 2;
+            }
+        } else if (!strcmp(argv[i], "--breathe-period")) {
+            char *end;
+            long v;
+            if (i + 1 >= argc) { usage(argv[0]); return 2; }
+            breathe_opts_set = 1;
+            v = strtol(argv[++i], &end, 10);
+            if (*end != '\0' || v < 2 || v > 1024 || (v % 2) != 0) {
+                fprintf(stderr, "error: invalid breathe-period: %s "
+                        "(expected even, 2..1024)\n", argv[i]);
+                return 2;
+            }
+            breathe_period = (int)v;
         } else if (!strcmp(argv[i], "-s") || !strcmp(argv[i], "--speed")) {
             char *end;
             long v;
@@ -364,12 +432,9 @@ int main(int argc, char **argv)
         }
     }
 
-    /* resolve the hub color */
-    uint8_t hub[3] = { 0, 0, 0 };
-    if (logo_set == 0)
-        scale_color(color, hub, 30);
-    else if (logo_set == 2)
-        memcpy(hub, logo, 3);
+    if (breathe_opts_set && logo_set != 0)
+        fprintf(stderr, "warning: --breathe-* options are ignored when "
+                        "--logo is set (logo is static or off)\n");
 
     int fd = -1;
     char auto_dev[128];
@@ -414,8 +479,17 @@ int main(int argc, char **argv)
             fprintf(stderr, "error: cannot open %s: %s\n", dev, strerror(errno));
             return 1;
         }
-        printf("turbine-led: device %s, color %02X%02X%02X, %d ms/frame\n",
+        printf("turbine-led: device %s, color %02X%02X%02X, %d ms/frame, logo ",
                dev, color[0], color[1], color[2], speed_ms);
+        if (logo_set == 1)
+            printf("off\n");
+        else if (logo_set == 2)
+            printf("%02X%02X%02X\n", logo[0], logo[1], logo[2]);
+        else
+            printf("breathe %02X%02X%02X->%02X%02X%02X (%d frames)\n",
+                   breathe_from[0], breathe_from[1], breathe_from[2],
+                   breathe_to[0], breathe_to[1], breathe_to[2],
+                   breathe_period);
         fflush(stdout);
     }
 
@@ -430,7 +504,8 @@ int main(int argc, char **argv)
             break;
 
         uint8_t colors[N_ZONES][3];
-        build_frame(colors, frame, reverse, color, hub, tail, logo_set == 1);
+        build_frame(colors, frame, reverse, color, logo_set,
+                    logo, breathe_from, breathe_to, breathe_period, tail);
 
         if (dry_run) {
             build_report(report, colors, (uint8_t)brightness);
